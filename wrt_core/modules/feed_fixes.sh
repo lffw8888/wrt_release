@@ -9,6 +9,7 @@ remove_unwanted_packages() {
         "luci-app-haproxy-tcp" "luci-app-openclash" "luci-app-mihomo" "luci-app-appfilter"
         "luci-app-msd_lite" "luci-app-unblockneteasemusic" "luci-app-adguardhome"
         "luci-app-fwknopd" "luci-app-istorex" "luci-app-quickstart" "luci-app-store" "luci-app-easytier"
+        "luci-app-mosdns" "luci-app-smartdns" "luci-app-dockerman"
     )
     local packages_net=(
         "haproxy" "xray-core" "xray-plugin" "dns2socks" "alist" "hysteria" "fwknop"
@@ -16,6 +17,7 @@ remove_unwanted_packages() {
         "sing-box" "v2ray-core" "v2ray-geodata" "v2ray-plugin" "tuic-client"
         "chinadns-ng" "ipt2socks" "tcping" "trojan-plus" "simple-obfs" "shadowsocksr-libev"
         "dae" "daed" "mihomo" "geoview" "open-app-filter" "msd_lite" "easytier"
+        "smartdns" "geo2txt"
     )
     local packages_sound=("squeezelite")
     local packages_utils=(
@@ -135,13 +137,6 @@ remove_attendedsysupgrade() {
     done
 }
 
-update_mosdns_deconfig() {
-    local mosdns_conf="$(get_custom_feed_worktree_dir)/luci-app-mosdns/root/etc/config/mosdns"
-    if [ -d "${mosdns_conf%/*}" ] && [ -f "$mosdns_conf" ]; then
-        sed -i 's/8000/300/g' "$mosdns_conf"
-        sed -i 's/5335/5336/g' "$mosdns_conf"
-    fi
-}
 
 disable_netwiz_proxy_wakeup() {
     local package_dir="$(get_custom_feed_worktree_dir)/luci-app-netwiz"

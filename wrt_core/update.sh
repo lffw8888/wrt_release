@@ -37,9 +37,7 @@ source "$SCRIPT_DIR/modules/lib/feed_sync.sh"
 source "$SCRIPT_DIR/modules/repo.sh"
 source "$SCRIPT_DIR/modules/feeds.sh"
 source "$SCRIPT_DIR/modules/custom_feed.sh"
-source "$SCRIPT_DIR/modules/passwall_fixes.sh"
 source "$SCRIPT_DIR/modules/verify.sh"
-source "$SCRIPT_DIR/modules/docker.sh"
 source "$SCRIPT_DIR/modules/source_sync.sh"
 source "$SCRIPT_DIR/modules/feed_fixes.sh"
 source "$SCRIPT_DIR/modules/target_fixes.sh"
@@ -89,7 +87,6 @@ stage_pre_install_source_fixes() {
     change_cpuusage
     add_ax6600_led
     set_custom_task
-    apply_passwall_fixes
     update_nss_pbuf_performance
     set_build_signature
     update_nss_diag
@@ -97,18 +94,15 @@ stage_pre_install_source_fixes() {
     fix_compile_coremark
     update_dnsmasq_conf
     add_backup_info_to_sysupgrade
-    update_mosdns_deconfig
     disable_netwiz_proxy_wakeup
     fix_netwiz_permissions
     update_oaf_deconfig
     add_quickfile
     update_lucky
     fix_rust_compile_error
-    update_smartdns
     update_mwan3_fw4
     update_pbr
     update_diskman
-    update_dockerman
     set_nginx_default_config
     update_uwsgi_limit_as
     update_vantage
@@ -129,7 +123,6 @@ stage_feeds_install() {
 stage_post_install_package_fixes() {
     # 这里处理已安装到 package/feeds/* 的包和最终一致性检查。
     verify_custom_feed_installed_paths
-    docker_stack_sync_nftables_compat "$BUILD_DIR" "0"
     update_script_priority
     update_geoip
     fix_openssl_ktls
