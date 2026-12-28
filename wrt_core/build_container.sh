@@ -55,7 +55,7 @@ fi
 
 if [[ $Build_Mod == "debug" ]]; then
     echo "[container] running inside $(hostname) as $(whoami) in $(pwd)"
-    ./build.sh "$Dev" debug
+    bash ./build.sh "$Dev" debug
     BUILD_WORKDIR=$(resolve_build_dir)
     cd "$BUILD_WORKDIR"
     export PS1='(wrt-container-debug) \u@\h \w\\$ '
@@ -67,4 +67,4 @@ exec > >(tee -a "$LOGFILE") 2>&1
 set -x
 echo "[container] running inside $(hostname) as $(whoami) in $(pwd)"
 
-./build.sh "$Dev"
+bash ./build.sh "$Dev"
