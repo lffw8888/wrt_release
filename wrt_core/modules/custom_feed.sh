@@ -86,13 +86,17 @@ install_custom_feed() {
         v2dat \
         taskd luci-lib-xterm luci-lib-taskd \
         lucky luci-app-lucky luci-app-amlogic \
-        cups luci-app-cupsd
+        cups luci-app-cupsd \
+        luci-app-tailscale luci-app-wechatpush luci-app-advanced \
+        luci-app-ap-modem luci-app-wan-mac
     )
     local required_feed_dirs=(
         cups v2ray-geodata luci-lib-taskd
         luci-app-netwiz
         oaf open-app-filter luci-app-oaf lucky luci-app-lucky
         luci-app-emmc-health luci-app-airoha-npu luci-app-usteer-plus
+        luci-app-tailscale luci-app-wechatpush luci-app-advanced
+        luci-app-ap-modem luci-app-wan-mac
     )
     local custom_feed_sources=()
     local missing_feed_dirs=()

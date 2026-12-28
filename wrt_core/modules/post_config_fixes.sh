@@ -38,3 +38,24 @@ verify_ipk_opkg() {
     fi
     echo "Verified: CONFIG_USE_APK is not enabled; packages build as .ipk (opkg)."
 }
+
+# defconfig 后校验 jdcloud 机型要求的插件未被静默丢弃（如依赖不满足时
+# Kconfig 会无声去掉 =y），缺失直接构建失败并指出是哪个。
+verify_jdcloud_plugins() {
+    [ "$Dev" = "jdcloud_ipq60xx_immwrt" ] || return 0
+    local config_path="$BUILD_ROOT/.config"
+    local missing=()
+    local pkg
+    for pkg in luci-app-quickfile luci-app-tailscale tailscale \
+        luci-app-sqm sqm-scripts luci-app-statistics collectd \
+        luci-app-wechatpush luci-app-advanced luci-app-ap-modem \
+        luci-app-wan-mac luci-app-wifischedule luci-app-athena-led; do
+        grep -q "^CONFIG_PACKAGE_${pkg}=y" "$config_path" || missing+=("$pkg")
+    done
+    if [ ${#missing[@]} -ne 0 ]; then
+        echo "ERROR: defconfig dropped required packages: ${missing[*]}" >&2
+        echo "Check feed availability / unmet dependencies for the above." >&2
+        exit 1
+    fi
+    echo "Verified: all required jdcloud plugins selected (=y) after defconfig."
+}

@@ -247,6 +247,7 @@ enforce_ipk_opkg
 cd "$BUILD_ROOT"
 make defconfig
 verify_ipk_opkg
+verify_jdcloud_plugins
 
 sync_x86_64_distfeeds
 
