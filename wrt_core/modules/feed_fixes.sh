@@ -212,7 +212,29 @@ fix_compile_coremark() {
 
 fix_rust_compile_error() {
     local rust_makefile="$BUILD_DIR/feeds/packages/lang/rust/Makefile"
-    [ -f "$rust_makefile" ] || return 0
+    if [ ! -f "$rust_makefile" ]; then
+        # immortalwrt/packages 已移除 lang/rust（3a9f8b5，Rust 移入构建系统），
+        # 但 quickfile 等包仍 include feeds/packages/lang/rust/rust-package.mk，
+        # 且源码包无 vendor、无法直接切新离线 cargo。恢复删除前一版 pinned 同步。
+        local rust_pin="54a8cd9fc5496dc330ee8c080c486e6cb498d229"
+        local tmp_dir
+        tmp_dir=$(mktemp -d) || return 1
+        echo "feeds/packages/lang/rust 缺失，正在恢复 pinned 版 ($rust_pin)..."
+        if ! git_retry clone --depth 1 --filter=blob:none --sparse \
+                https://github.com/immortalwrt/packages.git "$tmp_dir" ||
+           ! git_retry -C "$tmp_dir" fetch --depth 1 origin "$rust_pin" ||
+           ! git_retry -C "$tmp_dir" checkout -q "$rust_pin" ||
+           ! git_retry -C "$tmp_dir" sparse-checkout set lang/rust; then
+            echo "错误：恢复 lang/rust 失败" >&2
+            rm -rf "$tmp_dir"
+            return 1
+        fi
+        mkdir -p "$(dirname "$rust_makefile")"
+        rm -rf "$(dirname "$rust_makefile")"
+        mv "$tmp_dir/lang/rust" "$(dirname "$rust_makefile")"
+        rm -rf "$tmp_dir"
+        [ -f "$rust_makefile" ] || { echo "错误：lang/rust 恢复后仍缺 Makefile" >&2; return 1; }
+    fi
 
     sed -i 's/download-ci-llvm=true/download-ci-llvm=false/g' "$rust_makefile"
 
