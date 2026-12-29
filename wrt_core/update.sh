@@ -124,6 +124,7 @@ stage_feeds_install() {
 stage_post_install_package_fixes() {
     # 这里处理已安装到 package/feeds/* 的包和最终一致性检查。
     verify_custom_feed_installed_paths
+    verify_wechatpush_host_hints_installed
     update_script_priority
     update_geoip
     fix_openssl_ktls

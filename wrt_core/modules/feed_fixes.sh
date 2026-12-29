@@ -10,6 +10,7 @@ remove_unwanted_packages() {
         "luci-app-msd_lite" "luci-app-unblockneteasemusic" "luci-app-adguardhome"
         "luci-app-fwknopd" "luci-app-istorex" "luci-app-quickstart" "luci-app-store" "luci-app-easytier"
         "luci-app-mosdns" "luci-app-smartdns" "luci-app-dockerman" "luci-app-fileassistant"
+        "luci-app-wechatpush"
     )
     local packages_net=(
         "haproxy" "xray-core" "xray-plugin" "dns2socks" "alist" "hysteria" "fwknop"
@@ -290,20 +291,30 @@ fix_wechatpush_host_hints() {
     # 新版 LuCI fwtool.addMACOption() 调用 hosts.getMACHints()，要求传入
     # network.getHostHints() 返回的 Hosts 实例；wechatpush 3.6.13 传的是
     # luci-rpc getHostHints 的原始对象，页面报 getMACHints is not a function。
-    local config_js="$(get_custom_feed_worktree_dir)/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js"
+    # custom_feed 与 luci feed 各有一份同名包，两处都打补丁；luci feed
+    # 重复份已由 remove_unwanted_packages 删除，此处存在才处理。
+    local custom_js="$(get_custom_feed_worktree_dir)/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js"
+    local luci_js="./feeds/luci/applications/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js"
+    local config_js
+    local patched=0
 
-    if [ ! -f "$config_js" ]; then
-        echo "错误：luci-app-wechatpush config.js 不存在：$config_js" >&2
-        return 1
-    fi
-    if grep -q "network.getHostHints" "$config_js"; then
-        return 0
-    fi
-    if ! grep -q "this.callHostHints()" "$config_js"; then
-        echo "错误：wechatpush config.js 结构已变化，无法应用 HostHints 修复，请检查上游。" >&2
-        return 1
-    fi
-    python3 - "$config_js" <<'PYEOF'
+    for config_js in "$custom_js" "$luci_js"; do
+        if [ ! -f "$config_js" ]; then
+            if [ "$config_js" = "$custom_js" ]; then
+                echo "错误：luci-app-wechatpush config.js 不存在：$config_js" >&2
+                return 1
+            fi
+            continue
+        fi
+        if grep -q "network.getHostHints" "$config_js"; then
+            patched=1
+            continue
+        fi
+        if ! grep -q "this.callHostHints()" "$config_js"; then
+            echo "错误：wechatpush config.js 结构已变化，无法应用 HostHints 修复，请检查上游：$config_js" >&2
+            return 1
+        fi
+        python3 - "$config_js" <<'PYEOF'
 import sys
 path = sys.argv[1]
 src = open(path, encoding='utf-8').read()
@@ -328,8 +339,30 @@ if old not in src:
     sys.exit('wechatpush callHostHints block not found')
 open(path, 'w', encoding='utf-8').write(src.replace(old, new, 1))
 PYEOF
-    if ! grep -q "network.getHostHints" "$config_js"; then
-        echo "错误：wechatpush HostHints 修复未生效。" >&2
+        if ! grep -q "network.getHostHints" "$config_js"; then
+            echo "错误：wechatpush HostHints 修复未生效：$config_js" >&2
+            return 1
+        fi
+        patched=1
+    done
+    if [ "$patched" -ne 1 ]; then
+        echo "错误：wechatpush HostHints 修复未应用到任何 config.js。" >&2
         return 1
     fi
+}
+
+verify_wechatpush_host_hints_installed() {
+    # feeds install 后复核实际入包的那份 config.js，未修复直接构建失败，
+    # 避免同名重复包让未修复版悄悄入固件。
+    local installed_js
+    installed_js=$(find ./package/feeds -path '*/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js' -print -quit 2>/dev/null)
+    if [ -z "$installed_js" ] || [ ! -f "$installed_js" ]; then
+        echo "错误：feeds install 后未找到入包的 wechatpush config.js。" >&2
+        return 1
+    fi
+    if ! grep -q "network.getHostHints" "$installed_js" || grep -q "this.callHostHints()" "$installed_js"; then
+        echo "错误：入包的 wechatpush config.js 未应用 HostHints 修复：$installed_js" >&2
+        return 1
+    fi
+    echo "wechatpush HostHints 修复已确认入包：$installed_js"
 }
