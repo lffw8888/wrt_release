@@ -356,16 +356,23 @@ PYEOF
 
 verify_wechatpush_host_hints_installed() {
     # feeds install 后复核实际入包的那份 config.js，未修复直接构建失败，
-    # 避免同名重复包让未修复版悄悄入固件。
-    local installed_js
-    installed_js=$(find ./package/feeds -path '*/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js' -print -quit 2>/dev/null)
-    if [ -z "$installed_js" ] || [ ! -f "$installed_js" ]; then
+    # 避免同名重复包让未修复版悄悄入固件。package/feeds 下是目录软链
+    # （如 custom_feed/luci-app-wechatpush -> feeds/custom_feed/...），
+    # find 必须加 -L 跟随软链，否则找不到任何文件误报失败。
+    local installed_js found=0
+    while IFS= read -r installed_js; do
+        [ -f "$installed_js" ] || continue
+        found=1
+        if ! grep -q "network.getHostHints" "$installed_js" || grep -q "this.callHostHints()" "$installed_js"; then
+            echo "错误：入包的 wechatpush config.js 未应用 HostHints 修复：$installed_js" >&2
+            return 1
+        fi
+        echo "wechatpush HostHints 修复已确认入包：$installed_js"
+    done <<EOF
+$(find -L ./package/feeds -path '*/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js' -print 2>/dev/null)
+EOF
+    if [ "$found" -ne 1 ]; then
         echo "错误：feeds install 后未找到入包的 wechatpush config.js。" >&2
         return 1
     fi
-    if ! grep -q "network.getHostHints" "$installed_js" || grep -q "this.callHostHints()" "$installed_js"; then
-        echo "错误：入包的 wechatpush config.js 未应用 HostHints 修复：$installed_js" >&2
-        return 1
-    fi
-    echo "wechatpush HostHints 修复已确认入包：$installed_js"
 }
