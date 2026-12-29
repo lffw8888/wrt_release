@@ -42,6 +42,10 @@ add_ax6600_led() {
     echo "正在添加 athena-led（核心驱动 + LuCI JS 界面）..."
     rm -rf "$BUILD_DIR/package/emortal/athena-led" 2>/dev/null
     rm -rf "$BUILD_DIR/package/emortal/luci-app-athena-led" 2>/dev/null
+    # 上游源码自带 package/viking/luci-app-athena-led（单包版，含
+    # /etc/config/athena_led 与 /etc/init.d/athena_led），与本地核心包
+    # athena-led 同文件冲突，package/install 会报 Error 255，必须删掉。
+    rm -rf "$BUILD_DIR/package/viking/luci-app-athena-led" 2>/dev/null
 
     if ! git_retry clone --depth=1 "$repo_url" "$tmp_dir"; then
         echo "错误：从 $repo_url 克隆 athena-led 仓库失败" >&2
