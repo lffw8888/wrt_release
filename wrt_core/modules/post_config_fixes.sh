@@ -39,6 +39,48 @@ verify_ipk_opkg() {
     echo "Verified: CONFIG_USE_APK is not enabled; packages build as .ipk (opkg)."
 }
 
+# quickfile 仍是旧式 Rust 包：include feeds/packages/lang/rust/rust-package.mk，
+# DEPENDS=$(RUST_ARCH_DEPENDS) 含 @!USE_RUST_TOOLCHAIN。VIKINGYFY/immortalwrt
+# owrt 分支默认 RUST_TOOLCHAIN_PREBUILT（USE_RUST_TOOLCHAIN=y），恢复的 pinned
+# lang/rust 因此让 quickfile 在 Kconfig 里不可见，defconfig 静默丢弃 =y。
+# 选中 quickfile 时强制 Rust toolchain=None，走 feed 的 rust/host 源码构建
+# （prepare_rust_host.sh 本就是为这条路径准备的），quickfile 才可见可编译。
+enforce_rust_toolchain_none_for_quickfile() {
+    local config_path="$BUILD_ROOT/.config"
+    grep -q '^CONFIG_PACKAGE_luci-app-quickfile=y' "$config_path" || return 0
+    sed -i -e '/^CONFIG_RUST_TOOLCHAINOPTS=/d' \
+        -e '/^# CONFIG_RUST_TOOLCHAINOPTS is not set/d' \
+        -e '/^CONFIG_RUST_TOOLCHAIN_NONE=/d' \
+        -e '/^# CONFIG_RUST_TOOLCHAIN_NONE is not set/d' \
+        -e '/^CONFIG_RUST_TOOLCHAIN_BUILD=/d' \
+        -e '/^# CONFIG_RUST_TOOLCHAIN_BUILD is not set/d' \
+        -e '/^CONFIG_RUST_TOOLCHAIN_PREBUILT=/d' \
+        -e '/^# CONFIG_RUST_TOOLCHAIN_PREBUILT is not set/d' \
+        -e '/^CONFIG_RUST_TOOLCHAIN_HOST=/d' \
+        -e '/^# CONFIG_RUST_TOOLCHAIN_HOST is not set/d' \
+        -e '/^CONFIG_USE_RUST_TOOLCHAIN=/d' \
+        -e '/^# CONFIG_USE_RUST_TOOLCHAIN is not set/d' \
+        -e '/^CONFIG_USE_RUST_BUILD=/d' \
+        -e '/^# CONFIG_USE_RUST_BUILD is not set/d' \
+        -e '/^CONFIG_USE_RUST_PREBUILT=/d' \
+        -e '/^# CONFIG_USE_RUST_PREBUILT is not set/d' \
+        -e '/^CONFIG_USE_RUST_HOST=/d' \
+        -e '/^# CONFIG_USE_RUST_HOST is not set/d' \
+        "$config_path"
+    printf 'CONFIG_RUST_TOOLCHAINOPTS=y\nCONFIG_RUST_TOOLCHAIN_NONE=y\n' >>"$config_path"
+    echo "Rust toolchain: None enforced (quickfile uses feed rust/host)."
+}
+
+verify_rust_toolchain_none_for_quickfile() {
+    local config_path="$BUILD_ROOT/.config"
+    grep -q '^CONFIG_PACKAGE_luci-app-quickfile=y' "$config_path" || return 0
+    if grep -q '^CONFIG_USE_RUST_TOOLCHAIN=y' "$config_path"; then
+        echo "ERROR: CONFIG_USE_RUST_TOOLCHAIN=y after defconfig; quickfile would be dropped, aborting." >&2
+        exit 1
+    fi
+    echo "Verified: USE_RUST_TOOLCHAIN is not enabled; quickfile remains visible to Kconfig."
+}
+
 # defconfig 后校验 jdcloud 机型要求的插件未被静默丢弃（如依赖不满足时
 # Kconfig 会无声去掉 =y），缺失直接构建失败并指出是哪个。
 verify_jdcloud_plugins() {

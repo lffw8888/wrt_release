@@ -243,10 +243,12 @@ apply_config
 print_config_fragment_summary
 remove_uhttpd_dependency
 enforce_ipk_opkg
+enforce_rust_toolchain_none_for_quickfile
 
 cd "$BUILD_ROOT"
 make defconfig
 verify_ipk_opkg
+verify_rust_toolchain_none_for_quickfile
 verify_jdcloud_plugins
 
 sync_x86_64_distfeeds
