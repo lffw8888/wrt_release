@@ -100,4 +100,9 @@ verify_jdcloud_plugins() {
         exit 1
     fi
     echo "Verified: all required jdcloud plugins selected (=y) after defconfig."
+    if grep -qE "^CONFIG_PACKAGE_luci-app-fileassistant=(y|m)" "$config_path"; then
+        echo "ERROR: luci-app-fileassistant selected after defconfig; it must stay removed." >&2
+        exit 1
+    fi
+    echo "Verified: luci-app-fileassistant is not selected after defconfig."
 }
