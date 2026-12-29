@@ -78,6 +78,40 @@ add_ax6600_led() {
         exit 1
     fi
 
+    # 状态检测兜底: LuCI 页读 /var/run/athena-led.pid + /proc/<pid>/cmdline
+    # 判断运行, rpcd ACL 对这两条路径匹配失效时会误报未运行 (服务实际在跑)。
+    # 给 getServiceStatus 加 pidof 兜底并在 ACL 放行 /bin/pidof exec。
+    local luci_dir="$BUILD_DIR/package/emortal/luci-app-athena-led"
+    if ! python3 - "$luci_dir/htdocs/luci-static/resources/view/athena_led/settings.js" "$luci_dir/root/usr/share/rpcd/acl.d/luci-app-athena-led.json" <<'PYEOF2'
+import json,sys
+js_path,acl_path=sys.argv[1],sys.argv[2]
+s=open(js_path).read()
+if 'pidof' not in s:
+    old="\t}).catch(function() {\n\t\treturn { running: false };\n\t});\n}"
+    new="""\t}).catch(function() {
+\t\treturn { running: false };
+\t}).then(function(st) {
+\t\tif (st.running)
+\t\t\treturn st;
+\t\treturn fs.exec('/bin/pidof', [ 'athena-led' ]).then(function(res) {
+\t\t\tvar pid = ((res && res.stdout) || '').trim().split(/\\s+/)[0];
+\t\t\treturn (res && res.code === 0 && /^\\d+$/.test(pid)) ? { running: true, pid: pid } : { running: false };
+\t\t}).catch(function() { return { running: false }; });
+\t});
+}"""
+    assert old in s, "settings.js getServiceStatus pattern not found"
+    open(js_path,'w').write(s.replace(old,new,1))
+acl=json.load(open(acl_path))
+acl['luci-app-athena-led']['read'].setdefault('file',{})['/bin/pidof']=['exec']
+json.dump(acl,open(acl_path,'w'),indent='\t')
+print("athena-led 状态检测 pidof 兜底已打上")
+PYEOF2
+    then
+        echo "错误：athena-led 状态检测补丁失败" >&2
+        rm -rf "$tmp_dir"
+        exit 1
+    fi
+
     rm -rf "$tmp_dir"
     echo "athena-led 增强版添加完成"
 }
