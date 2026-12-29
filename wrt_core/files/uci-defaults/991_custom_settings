@@ -17,3 +17,22 @@ if uci show dropbear | grep -q "DirectInterface"; then
     uci commit dropbear
     /etc/init.d/dropbear restart
 fi
+
+# 规范化 ttyd（LuCI 终端）：保留配置刷机时旧配置可能残留
+# enable=0 / ssl=1 但证书不存在 / interface 指向已不存在的设备，
+# 都会让 ttyd 起不来，页面显示“拒绝连接”。
+# 统一恢复为默认：启用、绑 @lan、7681 端口、无 SSL。
+if [ -f /etc/config/ttyd ]; then
+    uci set ttyd.@ttyd[0].enable='1'
+    uci set ttyd.@ttyd[0].interface='@lan'
+    uci set ttyd.@ttyd[0].command='/bin/login'
+    uci -q delete ttyd.@ttyd[0].port
+    uci -q delete ttyd.@ttyd[0].ssl
+    uci -q delete ttyd.@ttyd[0].ssl_cert
+    uci -q delete ttyd.@ttyd[0].ssl_key
+    uci -q delete ttyd.@ttyd[0].ssl_ca
+    uci commit ttyd
+    /etc/init.d/ttyd enable
+    /etc/init.d/ttyd restart
+fi
+
