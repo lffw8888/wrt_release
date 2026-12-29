@@ -91,7 +91,7 @@ verify_jdcloud_plugins() {
     for pkg in luci-app-quickfile luci-app-tailscale tailscale \
         luci-app-sqm sqm-scripts luci-app-statistics collectd \
         luci-app-wechatpush luci-app-advanced luci-app-ap-modem \
-        luci-app-wan-mac luci-app-wifischedule luci-app-athena-led; do
+        luci-app-wan-mac luci-app-wifischedule athena-led luci-app-athena-led; do
         grep -q "^CONFIG_PACKAGE_${pkg}=y" "$config_path" || missing+=("$pkg")
     done
     if [ ${#missing[@]} -ne 0 ]; then
