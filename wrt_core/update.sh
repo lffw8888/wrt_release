@@ -113,6 +113,7 @@ stage_pre_install_source_fixes() {
     fix_kconfig_recursive_dependency
     fix_nf_conntrack_bridge_package_split
     fix_cups_libcups_avahi_depends
+    fix_wechatpush_host_hints
 }
 
 stage_feeds_install() {

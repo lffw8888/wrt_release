@@ -285,3 +285,51 @@ fix_cups_libcups_avahi_depends() {
     echo "cups: added missing avahi deps to Package/libcups"
     return 0
 }
+
+fix_wechatpush_host_hints() {
+    # 新版 LuCI fwtool.addMACOption() 调用 hosts.getMACHints()，要求传入
+    # network.getHostHints() 返回的 Hosts 实例；wechatpush 3.6.13 传的是
+    # luci-rpc getHostHints 的原始对象，页面报 getMACHints is not a function。
+    local config_js="$(get_custom_feed_worktree_dir)/luci-app-wechatpush/htdocs/luci-static/resources/view/wechatpush/config.js"
+
+    if [ ! -f "$config_js" ]; then
+        echo "错误：luci-app-wechatpush config.js 不存在：$config_js" >&2
+        return 1
+    fi
+    if grep -q "network.getHostHints" "$config_js"; then
+        return 0
+    fi
+    if ! grep -q "this.callHostHints()" "$config_js"; then
+        echo "错误：wechatpush config.js 结构已变化，无法应用 HostHints 修复，请检查上游。" >&2
+        return 1
+    fi
+    python3 - "$config_js" <<'PYEOF'
+import sys
+path = sys.argv[1]
+src = open(path, encoding='utf-8').read()
+src = src.replace("'require rpc';", "'require rpc';\n'require network';", 1)
+old = """\tcallHostHints: rpc.declare({
+\t\tobject: 'luci-rpc',
+\t\tmethod: 'getHostHints',
+\t\texpect: { '': {} }
+\t}),
+
+\tload: function () {
+\t\treturn Promise.all([
+\t\t\tthis.callHostHints()
+\t\t]);
+\t},"""
+new = """\tload: function () {
+\t\treturn Promise.all([
+\t\t\tL.resolveDefault(network.getHostHints(), { getMACHints: function () { return []; }, getIPHints: function () { return []; } })
+\t\t]);
+\t},"""
+if old not in src:
+    sys.exit('wechatpush callHostHints block not found')
+open(path, 'w', encoding='utf-8').write(src.replace(old, new, 1))
+PYEOF
+    if ! grep -q "network.getHostHints" "$config_js"; then
+        echo "错误：wechatpush HostHints 修复未生效。" >&2
+        return 1
+    fi
+}
