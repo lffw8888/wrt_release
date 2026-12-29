@@ -193,7 +193,10 @@ update_oaf_deconfig() {
         return 1
     fi
 
-    # 仅在两个修改都已生效时跳过；上游结构变化时不允许静默开启 OAF。
+    # 仅在默认关闭修改已生效时跳过；上游结构变化时不允许静默开启 OAF。
+    # 注意：只改默认 enable=0，oafd 必须常驻启动，否则 LuCI 全部 ubus 接口
+    # 无响应（Key 保存、特征库更新、设置加载都会失败），且页面开关也走 ubus
+    # 无法自救。过滤是否生效由 daemon 按 enable 标志控制。
     if patch "${patch_args[@]}" --reverse --force --dry-run <"$patch_file" >/dev/null 2>&1; then
         return 0
     fi
